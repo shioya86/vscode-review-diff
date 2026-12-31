@@ -27,15 +27,15 @@ function toElement(row) {
   const button = document.createElement("button");
   button.className = "commit";
   button.disabled = !row.selectable;
-  button.title = row.hash ? `${row.subject}\n${row.author}  ${row.hash.slice(0, 7)}` : row.subject;
+  button.title = row.hash ? `${row.subject}\n${row.author}  ${formatTime(row.time)}` : row.subject;
   button.addEventListener("click", (event) => {
     vscode.postMessage({ type: event.shiftKey ? "to" : "from", hash: row.hash });
   });
 
   button.append(drawGraph(row), text("subject", row.subject));
   row.refs.forEach((ref) => button.append(text("badge", ref.replace("HEAD -> ", ""))));
-  if (row.time) {
-    button.append(text("time", formatTime(row.time)));
+  if (row.hash) {
+    button.append(text("time", formatTime(row.time)), text("hash", row.hash.slice(0, 7)));
   }
   element.append(button);
   if (row.isLatest) {

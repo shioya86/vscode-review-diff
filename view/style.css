@@ -51,7 +51,11 @@ button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-off
 
 svg { flex: none; }
 .subject { flex: 1; min-width: 60px; overflow: hidden; text-overflow: ellipsis; }
-.time { flex: none; color: var(--vscode-descriptionForeground); font-size: 0.9em; font-weight: normal; }
+.time, .hash { flex: none; color: var(--vscode-descriptionForeground); font-size: 0.9em; }
+.hash { font-family: var(--vscode-editor-font-family); }
+@media (max-width: 420px) {
+  .time { display: none; }
+}
 .badge {
   flex: 0 1 auto;
   min-width: 24px;
