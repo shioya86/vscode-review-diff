@@ -19,7 +19,10 @@ function activate(context) {
   };
   git.repositories.forEach(watch);
   git.onDidOpenRepository(watch, null, context.subscriptions);
-  context.subscriptions.push(vscode.window.registerWebviewViewProvider("reviewDiff.graph", view));
+  context.subscriptions.push(
+    vscode.window.registerWebviewViewProvider("reviewDiff.graph", view),
+    vscode.commands.registerCommand("reviewDiff.open", () => vscode.commands.executeCommand("reviewDiff.graph.focus")),
+  );
 }
 
 class GraphView {
@@ -33,11 +36,14 @@ class GraphView {
     this.webview = webview;
     webview.options = { enableScripts: true, localResourceRoots: [this.viewUri] };
     webview.onDidReceiveMessage((message) => {
-      if (message.type === "ready") {
-        this.refresh();
-      } else {
+      if (message.type === "select") {
         this.select(message.hash);
+        return;
       }
+      if (message.type === "clear") {
+        this.selected = undefined;
+      }
+      this.refresh();
     });
     webview.html = html(webview, this.viewUri);
   }

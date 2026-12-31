@@ -2,7 +2,7 @@
   "name": "review-diff",
   "displayName": "Review Diff",
   "description": "コミットのグラフから、選んだところから今までの差分を、全ファイルまとめて開く",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "shioya86",
   "private": true,
   "repository": {
@@ -26,6 +26,23 @@
           "type": "webview",
           "id": "reviewDiff.graph",
           "name": "Review Diff"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "reviewDiff.open",
+        "title": "グラフから差分を見る",
+        "category": "Review Diff",
+        "icon": "$(diff-multiple)"
+      }
+    ],
+    "menus": {
+      "scm/title": [
+        {
+          "command": "reviewDiff.open",
+          "when": "scmProvider == git",
+          "group": "navigation"
         }
       ]
     }
