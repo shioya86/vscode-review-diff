@@ -1,7 +1,7 @@
 const vscode = require("vscode");
 const { promisify } = require("node:util");
 const execFile = promisify(require("node:child_process").execFile);
-const { layout, ancestors, between, parentOf } = require("./graph");
+const { layout, ancestors, between, parentOf, moveFrom, moveTo } = require("./graph");
 const { notifyUpdate } = require("./update");
 
 // Git 拡張機能の Status の値。型定義にしかなく、実行時に参照できない。
@@ -49,9 +49,9 @@ class GraphView {
 
   async receive({ type, hash }) {
     if (type === "from") {
-      this.range = { from: hash };
+      this.range = moveFrom(this.commits, this.range, hash);
     } else if (type === "to") {
-      this.range = this.rangeTo(hash);
+      this.range = moveTo(this.commits, this.range, hash);
     } else if (type === "clear") {
       this.range = undefined;
     } else if (type === "follow") {
@@ -62,17 +62,6 @@ class GraphView {
     if (this.range && type !== "ready") {
       await openChanges(this.git, this.repository(), this.commits, this.range);
     }
-  }
-
-  rangeTo(hash) {
-    const from = this.range?.from;
-    if (from !== undefined && ancestors(this.commits, hash).has(from)) {
-      return { from, to: hash };
-    }
-    if (from !== undefined && ancestors(this.commits, from).has(hash)) {
-      return { from: hash, to: from };
-    }
-    return { from: hash };
   }
 
   // Git の操作 1 回で何度も通知が来るため、落ち着いてから 1 回だけ描き直す。

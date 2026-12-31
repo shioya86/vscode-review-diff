@@ -56,4 +56,26 @@ function parentOf(commits, hash) {
   return commits.find((commit) => commit.hash === hash).parents[0];
 }
 
-module.exports = { layout, ancestors, between, parentOf };
+// 範囲は { from, to }。to がなければ、最新まで。
+
+// 固定した終わりは、始まりを選び直しても残す。終わりより新しいコミットを選んだときは、最新までに戻す。
+function moveFrom(commits, range, hash) {
+  const to = range?.to;
+  if (to !== undefined && ancestors(commits, to).has(hash)) {
+    return { from: hash, to };
+  }
+  return { from: hash };
+}
+
+function moveTo(commits, range, hash) {
+  const from = range?.from;
+  if (from !== undefined && ancestors(commits, hash).has(from)) {
+    return { from, to: hash };
+  }
+  if (from !== undefined && ancestors(commits, from).has(hash)) {
+    return { from: hash, to: from };
+  }
+  return { from: hash };
+}
+
+module.exports = { layout, ancestors, between, parentOf, moveFrom, moveTo };
