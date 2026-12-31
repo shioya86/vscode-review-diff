@@ -2,7 +2,7 @@
   "name": "review-diff",
   "displayName": "Review Diff",
   "description": "コミットのグラフから範囲を選び、その差分を全ファイルまとめて開く",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "publisher": "shioya86",
   "private": true,
   "repository": {

@@ -2,6 +2,7 @@ const vscode = require("vscode");
 const { promisify } = require("node:util");
 const execFile = promisify(require("node:child_process").execFile);
 const { layout, ancestors, between, parentOf } = require("./graph");
+const { notifyUpdate } = require("./update");
 
 // Git 拡張機能の Status の値。型定義にしかなく、実行時に参照できない。
 // https://github.com/microsoft/vscode/blob/main/extensions/git/src/api/git.d.ts
@@ -29,6 +30,7 @@ function activate(context) {
     vscode.window.registerWebviewViewProvider("reviewDiff.graph", view),
     vscode.commands.registerCommand("reviewDiff.open", () => vscode.commands.executeCommand("reviewDiff.graph.focus")),
   );
+  notifyUpdate(context);
 }
 
 class GraphView {

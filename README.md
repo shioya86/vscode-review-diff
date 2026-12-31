@@ -26,7 +26,15 @@ Git は読むだけです。タグやブランチを作ったり、プッシュ�
 
 ## 入れ方
 
+1. [Releases](https://github.com/shioya86/vscode-review-diff/releases/latest) から `.vsix` のファイルをダウンロードする
+2. VS Code の拡張機能の画面で、右上の「…」から「VSIX からのインストール...」を選び、ファイルを開く
+
+新しい版が出ると、使うときに知らせます。「更新する」を押すと入ります。
+確かめるのは 1 日 1 回までで、GitHub の公開情報を読むだけです。
+
+## 開発
+
 ```sh
+npm test
 npx @vscode/vsce package --skip-license
-code --install-extension review-diff-0.4.0.vsix
 ```
