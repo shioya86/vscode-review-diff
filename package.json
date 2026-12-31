@@ -1,8 +1,8 @@
 {
   "name": "review-diff",
   "displayName": "Review Diff",
-  "description": "選んだコミットから今までの差分を、全ファイルまとめて開く",
-  "version": "0.1.0",
+  "description": "コミットのグラフから、選んだところから今までの差分を、全ファイルまとめて開く",
+  "version": "0.2.0",
   "publisher": "shioya86",
   "private": true,
   "repository": {
@@ -12,26 +12,25 @@
   "engines": {
     "vscode": "^1.90.0"
   },
-  "categories": ["SCM Providers"],
+  "categories": [
+    "SCM Providers"
+  ],
   "main": "./extension.js",
-  "extensionDependencies": ["vscode.git"],
+  "extensionDependencies": [
+    "vscode.git"
+  ],
   "contributes": {
-    "commands": [
-      {
-        "command": "reviewDiff.open",
-        "title": "コミットから今までの差分を見る",
-        "category": "Review Diff",
-        "icon": "$(diff-multiple)"
-      }
-    ],
-    "menus": {
-      "scm/title": [
+    "views": {
+      "scm": [
         {
-          "command": "reviewDiff.open",
-          "when": "scmProvider == git",
-          "group": "navigation"
+          "type": "webview",
+          "id": "reviewDiff.graph",
+          "name": "Review Diff"
         }
       ]
     }
+  },
+  "scripts": {
+    "test": "node --test"
   }
 }
