@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { layout, ancestors } = require("../graph");
+const { layout, ancestors, between } = require("../graph");
 
 const commit = (hash, ...parents) => ({ hash, parents });
 
@@ -33,4 +33,15 @@ test("マージで 2 列に分かれ、分かれた元で 1 列に戻る", () =>
 
 test("さかのぼれるコミットだけを返す", () => {
   assert.deepEqual([...ancestors(merged, "topic")].sort(), ["base", "topic"]);
+});
+
+test("範囲には、両端のコミットを含む", () => {
+  const line = [commit("d", "c"), commit("c", "b"), commit("b", "a"), commit("a")];
+
+  assert.deepEqual([...between(line, "b", "c")].sort(), ["b", "c"]);
+  assert.deepEqual([...between(line, "a", "d")].sort(), ["a", "b", "c", "d"]);
+});
+
+test("マージから始めると、マージで入ったコミットも範囲に入る", () => {
+  assert.deepEqual([...between(merged, "merge", "merge")].sort(), ["merge", "topic"]);
 });

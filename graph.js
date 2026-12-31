@@ -46,4 +46,14 @@ function ancestors(commits, start) {
   return found;
 }
 
-module.exports = { layout, ancestors };
+// from から to までの範囲に入るコミットのハッシュを返す。from と to も含む。
+function between(commits, from, to) {
+  const before = ancestors(commits, parentOf(commits, from));
+  return new Set([...ancestors(commits, to)].filter((hash) => !before.has(hash)));
+}
+
+function parentOf(commits, hash) {
+  return commits.find((commit) => commit.hash === hash).parents[0];
+}
+
+module.exports = { layout, ancestors, between, parentOf };

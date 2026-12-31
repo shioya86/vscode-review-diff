@@ -1,13 +1,19 @@
 const vscode = require("vscode");
 const { promisify } = require("node:util");
 const execFile = promisify(require("node:child_process").execFile);
-const { layout, ancestors } = require("./graph");
+const { layout, ancestors, between, parentOf } = require("./graph");
 
 // Git 拡張機能の Status の値。型定義にしかなく、実行時に参照できない。
 // https://github.com/microsoft/vscode/blob/main/extensions/git/src/api/git.d.ts
 const Status = { INDEX_ADDED: 1, INDEX_DELETED: 2, DELETED: 6, UNTRACKED: 7 };
 
 const MAX_COMMITS = 200;
+
+// コミットしていない変更を、グラフの 1 行として扱うためのハッシュ。
+const UNCOMMITTED = "";
+
+// 最初のコミットには親がないため、代わりに、中身が空のツリーと比べる。
+const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 function activate(context) {
   const git = vscode.extensions.getExtension("vscode.git").exports.getAPI(1);
@@ -29,23 +35,42 @@ class GraphView {
   constructor(git, extensionUri) {
     this.git = git;
     this.viewUri = vscode.Uri.joinPath(extensionUri, "view");
-    this.selected = undefined;
+    this.range = undefined; // { from, to }。to がなければ、いつも最新までを範囲にする。
   }
 
   resolveWebviewView({ webview }) {
     this.webview = webview;
     webview.options = { enableScripts: true, localResourceRoots: [this.viewUri] };
-    webview.onDidReceiveMessage((message) => {
-      if (message.type === "select") {
-        this.select(message.hash);
-        return;
-      }
-      if (message.type === "clear") {
-        this.selected = undefined;
-      }
-      this.refresh();
-    });
+    webview.onDidReceiveMessage((message) => this.receive(message));
     webview.html = html(webview, this.viewUri);
+  }
+
+  async receive({ type, hash }) {
+    if (type === "from") {
+      this.range = { from: hash };
+    } else if (type === "to") {
+      this.range = this.rangeTo(hash);
+    } else if (type === "clear") {
+      this.range = undefined;
+    } else if (type === "follow") {
+      this.range = { from: this.range.from };
+    }
+    await this.refresh();
+
+    if (this.range && type !== "ready") {
+      await openChanges(this.git, this.repository(), this.commits, this.range);
+    }
+  }
+
+  rangeTo(hash) {
+    const from = this.range?.from;
+    if (from !== undefined && ancestors(this.commits, hash).has(from)) {
+      return { from, to: hash };
+    }
+    if (from !== undefined && ancestors(this.commits, from).has(hash)) {
+      return { from: hash, to: from };
+    }
+    return { from: hash };
   }
 
   // Git の操作 1 回で何度も通知が来るため、落ち着いてから 1 回だけ描き直す。
@@ -64,17 +89,22 @@ class GraphView {
       return;
     }
     try {
-      const commits = await readCommits(this.git.git.path, repository);
-      this.webview.postMessage({ rows: toRows(commits, repository, this.selected) });
+      const [head, commits] = await Promise.all([
+        runGit(this.git, repository, ["rev-parse", "HEAD"]),
+        readCommits(this.git, repository),
+      ]);
+      const uncommitted = uncommittedRow(repository, head);
+      this.commits = [...uncommitted, ...commits];
+      const latest = uncommitted[0]?.hash ?? head;
+      const current = ancestors(this.commits, latest);
+      // ブランチを切り替えたり、コミットを作り直したりすると、選んだコミットがなくなることがある。
+      if (this.range && ![this.range.from, this.range.to ?? latest].every((hash) => current.has(hash))) {
+        this.range = undefined;
+      }
+      this.webview.postMessage({ rows: toRows(this.commits, current, latest, this.range) });
     } catch (error) {
       this.webview.postMessage({ error: `履歴を読めません。${error.stderr || error.message}` });
     }
-  }
-
-  async select(hash) {
-    this.selected = hash;
-    this.refresh();
-    await openChanges(this.git, this.repository(), hash);
   }
 
   repository() {
@@ -82,11 +112,17 @@ class GraphView {
   }
 }
 
-async function readCommits(gitPath, repository) {
+async function runGit(git, repository, args) {
+  const options = { cwd: repository.rootUri.fsPath, maxBuffer: 16 * 1024 * 1024 };
+  const { stdout } = await execFile(git.git.path, args, options);
+  return stdout.trimEnd();
+}
+
+async function readCommits(git, repository) {
   const format = ["%H", "%P", "%an", "%ct", "%D", "%s"].join("%x00");
   const args = ["log", "--topo-order", `--max-count=${MAX_COMMITS}`, `--format=${format}`, "HEAD", "--branches"];
-  const { stdout } = await execFile(gitPath, args, { cwd: repository.rootUri.fsPath, maxBuffer: 16 * 1024 * 1024 });
-  return stdout.trimEnd().split("\n").map((line) => {
+  const output = await runGit(git, repository, args);
+  return output.split("\n").map((line) => {
     const [hash, parents, author, time, refs, subject] = line.split("\0");
     return {
       hash,
@@ -99,42 +135,45 @@ async function readCommits(gitPath, repository) {
   });
 }
 
-function toRows(commits, repository, selected) {
-  const head = repository.state.HEAD.commit;
-  const current = ancestors(commits, head);
-  const seen = selected ? ancestors(commits, selected) : current;
-  const all = [...uncommitted(repository, head), ...commits];
-  const positions = layout(all);
+function toRows(commits, current, latest, range) {
+  const inRange = range ? between(commits, range.from, range.to ?? latest) : new Set();
+  const positions = layout(commits);
 
-  return all.map((commit, i) => ({
+  return commits.map((commit, i) => ({
     ...commit,
     ...positions[i],
-    selected: commit.hash === selected,
     selectable: current.has(commit.hash),
-    unseen: selected !== undefined && !seen.has(commit.hash) && (commit.hash === "" || current.has(commit.hash)),
+    inRange: inRange.has(commit.hash),
+    isFrom: range?.from === commit.hash,
+    isTo: range?.to === commit.hash,
+    isLatest: range !== undefined && range.to === undefined && commit.hash === latest,
   }));
 }
 
-function uncommitted(repository, head) {
+function uncommittedRow(repository, head) {
   const { indexChanges, workingTreeChanges, untrackedChanges, mergeChanges } = repository.state;
   const changes = [...indexChanges, ...workingTreeChanges, ...untrackedChanges, ...mergeChanges];
   const files = new Set(changes.map((change) => change.uri.toString()));
   if (files.size === 0) {
     return [];
   }
-  return [{ hash: "", parents: [head], refs: [], subject: `コミットしていない変更（${files.size} ファイル）` }];
+  const subject = `コミットしていない変更（${files.size} ファイル）`;
+  return [{ hash: UNCOMMITTED, parents: [head], refs: [], subject }];
 }
 
-async function openChanges(git, repository, hash) {
-  const changes = await changesSince(repository, hash);
+async function openChanges(git, repository, commits, { from, to }) {
+  const base = parentOf(commits, from) ?? EMPTY_TREE;
+  const end = to === UNCOMMITTED ? undefined : to;
+  const changes = end ? await repository.diffBetween(base, end) : await changesSince(repository, base);
   if (changes.length === 0) {
-    vscode.window.showInformationMessage("選んだコミットより後に、変更はありません。");
+    vscode.window.showInformationMessage("選んだ範囲に、変更はありません。");
     return;
   }
 
-  const { message } = await repository.getCommit(hash);
-  const resources = changes.map((change) => toResource(git, change, hash));
-  await vscode.commands.executeCommand("vscode.changes", `「${message.split("\n")[0]}」より後`, resources);
+  const subject = (hash) => `「${commits.find((commit) => commit.hash === hash).subject}」`;
+  const title = `${subject(from)}から${end ? subject(end) : "最新"}まで`;
+  const resources = changes.map((change) => toResource(git, change, base, end));
+  await vscode.commands.executeCommand("vscode.changes", title, resources);
 }
 
 // まだ git add していない新しいファイルは、Git の差分に出ないため、別に足す。
@@ -144,13 +183,15 @@ async function changesSince(repository, hash) {
   return [...(await repository.diffWith(hash)), ...untracked];
 }
 
-function toResource(git, change, hash) {
+// end がなければ、いまのファイルと比べる。
+function toResource(git, change, base, end) {
   const added = [Status.INDEX_ADDED, Status.UNTRACKED].includes(change.status);
   const deleted = [Status.INDEX_DELETED, Status.DELETED].includes(change.status);
+  const after = end ? git.toGitUri(change.uri, end) : change.uri;
   return [
     change.uri,
-    added ? undefined : git.toGitUri(change.originalUri, hash),
-    deleted ? undefined : change.uri,
+    added ? undefined : git.toGitUri(change.originalUri, base),
+    deleted ? undefined : after,
   ];
 }
 

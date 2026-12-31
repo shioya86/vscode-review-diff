@@ -1,8 +1,8 @@
 {
   "name": "review-diff",
   "displayName": "Review Diff",
-  "description": "コミットのグラフから、選んだところから今までの差分を、全ファイルまとめて開く",
-  "version": "0.3.0",
+  "description": "コミットのグラフから範囲を選び、その差分を全ファイルまとめて開く",
+  "version": "0.4.0",
   "publisher": "shioya86",
   "private": true,
   "repository": {

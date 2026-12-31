@@ -1,6 +1,5 @@
 body { padding: 0; }
 #message { margin: 6px 12px; color: var(--vscode-descriptionForeground); }
-#message:empty { display: none; }
 
 button {
   border: 0;
@@ -14,6 +13,7 @@ button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-off
 .row {
   display: flex;
   align-items: center;
+  box-sizing: border-box;
   height: 26px;
   padding-right: 8px;
   border-left: 3px solid transparent;
@@ -31,7 +31,7 @@ button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-off
   text-align: left;
   white-space: nowrap;
 }
-.clear {
+.mark {
   flex: none;
   margin-left: 6px;
   padding: 1px 8px;
@@ -41,14 +41,13 @@ button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-off
   font-size: 0.85em;
 }
 .row.other { opacity: 0.5; }
-.row.unseen {
+.row.in-range {
   border-left-color: var(--vscode-charts-green);
   background: var(--vscode-diffEditor-insertedLineBackground);
 }
-.row.selected {
-  background: var(--vscode-list-inactiveSelectionBackground);
-  font-weight: 600;
-}
+.row.to { box-shadow: inset 0 2px var(--vscode-charts-green); }
+.row.from { box-shadow: inset 0 -2px var(--vscode-charts-green); }
+.row.to.from { box-shadow: inset 0 2px var(--vscode-charts-green), inset 0 -2px var(--vscode-charts-green); }
 
 svg { flex: none; }
 .subject { flex: 1; min-width: 60px; overflow: hidden; text-overflow: ellipsis; }

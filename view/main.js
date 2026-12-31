@@ -7,8 +7,11 @@ const message = document.getElementById("message");
 const rows = document.getElementById("rows");
 
 window.addEventListener("message", ({ data }) => {
-  const chosen = data.rows?.some((row) => row.selected);
-  message.textContent = data.error ?? (chosen ? "" : "最後に見たコミットを選ぶと、それより後の差分を開きます。");
+  const chosen = data.rows?.some((row) => row.isFrom);
+  const hint = chosen
+    ? "Shift を押しながらクリックすると、そこまでで固定します。"
+    : "クリックしたコミットから最新までの差分を開きます。";
+  message.textContent = data.error ?? hint;
   rows.replaceChildren(...(data.rows ?? []).map(toElement));
 });
 vscode.postMessage({ type: "ready" });
@@ -16,15 +19,18 @@ vscode.postMessage({ type: "ready" });
 function toElement(row) {
   const element = document.createElement("div");
   element.className = "row";
-  element.classList.toggle("unseen", row.unseen);
-  element.classList.toggle("selected", row.selected);
-  element.classList.toggle("other", !row.selectable && row.hash !== "");
+  element.classList.toggle("in-range", row.inRange);
+  element.classList.toggle("from", row.isFrom);
+  element.classList.toggle("to", row.isTo || row.isLatest);
+  element.classList.toggle("other", !row.selectable);
 
   const button = document.createElement("button");
   button.className = "commit";
   button.disabled = !row.selectable;
   button.title = row.hash ? `${row.subject}\n${row.author}  ${row.hash.slice(0, 7)}` : row.subject;
-  button.addEventListener("click", () => vscode.postMessage({ type: "select", hash: row.hash }));
+  button.addEventListener("click", (event) => {
+    vscode.postMessage({ type: event.shiftKey ? "to" : "from", hash: row.hash });
+  });
 
   button.append(drawGraph(row), text("subject", row.subject));
   row.refs.forEach((ref) => button.append(text("badge", ref.replace("HEAD -> ", ""))));
@@ -32,18 +38,24 @@ function toElement(row) {
     button.append(text("time", formatTime(row.time)));
   }
   element.append(button);
-  if (row.selected) {
-    element.append(clearButton());
+  if (row.isLatest) {
+    element.append(text("mark", "最新まで"));
+  }
+  if (row.isTo) {
+    element.append(markButton("ここまで ✕", "固定をやめて、最新までにする", "follow"));
+  }
+  if (row.isFrom) {
+    element.append(markButton("ここから ✕", "範囲を解除する", "clear"));
   }
   return element;
 }
 
-function clearButton() {
+function markButton(label, title, type) {
   const button = document.createElement("button");
-  button.className = "clear";
-  button.textContent = "ここまで見た ✕";
-  button.title = "解除する";
-  button.addEventListener("click", () => vscode.postMessage({ type: "clear" }));
+  button.className = "mark";
+  button.textContent = label;
+  button.title = title;
+  button.addEventListener("click", () => vscode.postMessage({ type }));
   return button;
 }
 
