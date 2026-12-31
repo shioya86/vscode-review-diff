@@ -2,7 +2,7 @@
   "name": "review-diff",
   "displayName": "Review Diff",
   "description": "コミットのグラフから範囲を選び、その差分を全ファイルまとめて開く",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "publisher": "shioya86",
   "private": true,
   "repository": {
@@ -45,6 +45,17 @@
           "group": "navigation"
         }
       ]
+    },
+    "configurationDefaults": {
+      "diffEditor.renderSideBySide": false,
+      "diffEditor.hideUnchangedRegions.enabled": true,
+      "diffEditor.wordWrap": "on",
+      "workbench.colorCustomizations": {
+        "diffEditor.insertedLineBackground": "#2ea0431f",
+        "diffEditor.insertedTextBackground": "#2ea04333",
+        "diffEditor.removedLineBackground": "#f851491a",
+        "diffEditor.removedTextBackground": "#f8514933"
+      }
     }
   },
   "scripts": {

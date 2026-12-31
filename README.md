@@ -24,6 +24,18 @@
 
 Git は読むだけです。タグやブランチを作ったり、プッシュしたりはしません。
 
+## 差分の見た目
+
+どの端末でも同じように見えるよう、次の設定の初期値を変えます。
+VS Code の設定は差分の画面ごとに分けられないため、**ほかの差分の画面にも効きます**。
+
+- 左右に分けず、1 列で出す（`diffEditor.renderSideBySide`）
+- 変わっていない部分を折りたたむ（`diffEditor.hideUnchangedRegions.enabled`）
+- 長い行を折り返す（`diffEditor.wordWrap`）
+- 追加と削除の背景の色を薄くする（`workbench.colorCustomizations`）
+
+自分の設定があれば、そちらが優先されます。設定ファイルは書き換えないので、拡張機能を消すと元に戻ります。
+
 ## 入れ方
 
 1. [Releases](https://github.com/shioya86/vscode-review-diff/releases/latest) から `.vsix` のファイルをダウンロードする
